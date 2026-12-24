@@ -12,7 +12,7 @@ tags = ["React", "Firebase", "GitHub Actions", "테스트", "팀 프로젝트", 
 | 수행 시기 | 2026년 11월 ~ 12월 (3학년 2학기, Term Project) |
 | 진행 상태 | **완료**: JCloud 서버에 배포 |
 | 수행 형태 | **2인 팀** (내 역할: 화면·CI·테스트·배포 / 팀원: 데이터·보안 규칙) |
-| 결과물 | [배포 사이트](http://s.jedutools.io:52217) · [GitHub 저장소](https://github.com/Hyuk-00/HongChae_PJ) · [내 커밋 목록](https://github.com/Hyuk-00/HongChae_PJ/commits?author=chaehuahua) · [시연영상] https://drive.google.com/file/d/1VlyRjWpwTOZoe8u6IpDAGonS7nLNARHv/view?usp=drive_link |
+| 결과물 | [배포 사이트](http://s.jedutools.io:52217) · [GitHub 저장소](https://github.com/Hyuk-00/HongChae_PJ) · [내 커밋 목록](https://github.com/Hyuk-00/HongChae_PJ/commits?author=chaehuahua) · [시연영상](https://drive.google.com/file/d/1VlyRjWpwTOZoe8u6IpDAGonS7nLNARHv/view?usp=drive_link) |
 
 ## 목적 {#purpose}
 
@@ -67,19 +67,63 @@ npm test
 
 ## 버그 리포트: CI가 잡은 오류 4건 {#bug-report}
 
-| # | 오류 상황 | 재현 방법 | 원인 | 수정 | 수정 후 확인 |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Actions에 `Invalid workflow file ... line 17` | `ci.yml`에 `node-version:24` (콜론 뒤 띄어쓰기 없음) | YAML이 키-값이 아닌 글자 하나로 읽음. 에러는 다음 줄로 표시됨 | `node-version: 24` ([1c357a2](https://github.com/Hyuk-00/HongChae_PJ/commit/1c357a2125a9eb7fb1000365610594d85e201133)) | workflow 실행, lint 단계까지 진행 |
-| 2 | lint 실패: `set-state-in-effect` | `useEffect` 안 `catch`에서 `setState` 바로 호출 | effect 안 즉시 상태 변경은 연쇄 렌더링 위험 | `Promise.resolve().then()`으로 미루고 정리 함수 추가 ([0c279ab](https://github.com/Hyuk-00/HongChae_PJ/commit/0c279ab47983818772896186ef30ce598882e1df), [6a0ab2a](https://github.com/Hyuk-00/HongChae_PJ/commit/6a0ab2a7e6268aaed24f7d4d96e0180711480eee)) | `npm run lint` 통과 |
-| 3 | build 실패: `getBudgetStatus is not exported` | 홈에서 `summaryService`로 import 후 build | 함수는 `budgetService`에 있음. 홈 PR이 CI 도입 전에 합쳐짐 | import 경로 수정 ([6c4be7c](https://github.com/Hyuk-00/HongChae_PJ/commit/6c4be7cd51a6d2bb7501614caee81c0bce8a86eb)) | build 통과, PR [#14](https://github.com/Hyuk-00/HongChae_PJ/pull/14) CI 통과 |
-| 4 | build 실패: `deleteBudget is not exported` | 서비스 함수가 없는 상태에서 삭제 버튼 커밋 push | 계약서 합의·함수 구현 전에 화면이 먼저 사용 | `git revert` ([6ec6717](https://github.com/Hyuk-00/HongChae_PJ/commit/6ec67174ca1095707a154f9d9f77f92a552ef831)), 이후 팀원이 계약서와 함수 추가 (PR [#32](https://github.com/Hyuk-00/HongChae_PJ/pull/32)) | PR [#28](https://github.com/Hyuk-00/HongChae_PJ/pull/28) CI 통과 |
+PR마다 lint · test · build를 자동으로 실행하도록 GitHub Actions를 붙이자, 내 컴퓨터에서 화면만 볼 때는 몰랐던 오류 4건이 main에 들어가기 전에 드러났습니다.
 
-![오류 1: 16번째 줄 node-version:24 때문에 17번째 줄에 Invalid workflow file 표시](ci-yaml-error.png "오류 1")
-![오류 2: 거래 내역 lint 실패 (set-state-in-effect)](ci-lint-transactions.png "오류 2")
-![오류 2: 홈 최근 거래 lint 실패 (set-state-in-effect)](ci-lint-recent.png "오류 2")
-![오류 3: getBudgetStatus MISSING_EXPORT 빌드 실패](ci-build-getbudgetstatus.png "오류 3")
-![오류 4: deleteBudget MISSING_EXPORT 빌드 실패](build-fail-deletebudget.png "오류 4")
+| # | 단계 | 오류 | 한 줄 요약 |
+| --- | --- | --- | --- |
+| 1 | workflow 문법 | Invalid workflow file | 콜론 뒤 띄어쓰기 하나가 빠져 CI 자체가 실행되지 않음 |
+| 2 | lint | set-state-in-effect | effect 안에서 상태를 바로 바꾸는 코드가 React 규칙에 걸림 |
+| 3 | build | getBudgetStatus is not exported | 함수를 엉뚱한 파일에서 불러옴 |
+| 4 | build | deleteBudget is not exported | 아직 만들어지지 않은 함수를 화면이 먼저 사용 |
+
 ![PR #14 CI 실행 기록: #2~#4 실패 후 #5 통과](ci-runs.png "CI 실행 기록")
+
+위 기록처럼 PR #14에서 세 번 실패한 뒤, 오류를 하나씩 고쳐 네 번째 수정(#5)에서 모든 검사를 통과했습니다.
+
+### 오류 1. workflow 파일이 실행되지 않음 (YAML 문법)
+
+![16번째 줄 node-version:24 때문에 17번째 줄에 Invalid workflow file 표시](ci-yaml-error.png "오류 1")
+
+- **오류 상황:** Actions 화면에 `Invalid workflow file - You have an error in your yaml syntax on line 17`이 표시되고, 검사가 하나도 실행되지 않았습니다.
+- **재현 방법:** `.github/workflows/ci.yml`에서 `node-version:24`처럼 콜론 뒤 띄어쓰기를 빼고 push합니다.
+- **원인:** YAML은 `키: 값` 사이에 띄어쓰기가 있어야 합니다. 띄어쓰기가 없어 `node-version:24` 전체를 글자 하나로 읽었고, 에러는 실제 원인(16번째 줄)이 아닌 다음 줄(17번째)로 표시돼 찾기 어려웠습니다.
+- **수정:** `node-version: 24`로 고쳤습니다. — 커밋 [1c357a2](https://github.com/Hyuk-00/HongChae_PJ/commit/1c357a2125a9eb7fb1000365610594d85e201133)
+- **수정 후 확인:** workflow가 실행되어 lint · test · build 단계까지 진행됐습니다.
+
+### 오류 2. ESLint 규칙 위반 (react-hooks/set-state-in-effect)
+
+![거래 내역 lint 실패](ci-lint-transactions.png "오류 2 - 거래 내역")
+![홈 최근 거래 lint 실패](ci-lint-recent.png "오류 2 - 홈 최근 거래")
+
+- **오류 상황:** `npm run lint` 단계가 `Avoid calling setState() directly within an effect` 에러로 실패했습니다. 첫 번째 사진은 거래 내역 화면(`TransactionsPage.jsx`), 두 번째 사진은 홈의 최근 거래(`RecentTransactions.jsx`)입니다.
+- **재현 방법:** `useEffect` 안에서 거래 구독이 실패했을 때 `catch`에서 `setResult(...)`를 바로 부르는 코드로 `npm run lint`를 실행합니다.
+- **원인:** effect 안에서 상태를 즉시 바꾸면 화면이 연달아 다시 그려질 수 있어서, 최신 React hooks 규칙이 이를 막습니다. 화면에서는 문제없이 보였기 때문에 CI가 없었다면 몰랐을 오류입니다.
+- **수정:** `catch` 안에서는 `Promise.resolve().then(...)`으로 한 박자 늦게 상태를 바꾸고, 화면이 사라지면 취소되도록 정리 함수를 추가했습니다. — 커밋 [0c279ab](https://github.com/Hyuk-00/HongChae_PJ/commit/0c279ab47983818772896186ef30ce598882e1df), [6a0ab2a](https://github.com/Hyuk-00/HongChae_PJ/commit/6a0ab2a7e6268aaed24f7d4d96e0180711480eee). 이후 이 처리를 `useTransactions` 훅으로 옮겨 한 곳에서 관리합니다.
+- **수정 후 확인:** `npm run lint`가 통과했고, 구독이 실패하면 화면에 에러 문구가 표시됩니다.
+
+### 오류 3. 빌드 실패 — 없는 export를 불러옴 (getBudgetStatus)
+
+![getBudgetStatus MISSING_EXPORT 빌드 실패](ci-build-getbudgetstatus.png "오류 3")
+
+- **오류 상황:** lint를 통과한 뒤 `npm run build` 단계에서 `"getBudgetStatus" is not exported by "src/services/summaryService.js"`로 실패했습니다.
+- **재현 방법:** 홈 화면(`HomePage.jsx`)에서 `getBudgetStatus`를 `../services/summaryService`에서 import한 상태로 `npm run build`를 실행합니다.
+- **원인:** 이 함수는 서비스 계약서대로 `budgetService.js`에 있습니다. 홈 PR은 CI가 main에 들어가기 전에 합쳐져서 빌드 검사를 거치지 않았습니다.
+- **수정:** import 경로를 `../services/budgetService`로 바꿨습니다. — 커밋 [6c4be7c](https://github.com/Hyuk-00/HongChae_PJ/commit/6c4be7cd51a6d2bb7501614caee81c0bce8a86eb)
+- **수정 후 확인:** `npm run build`가 통과했고 홈의 예산 사용률이 정상으로 표시됩니다. PR [#14](https://github.com/Hyuk-00/HongChae_PJ/pull/14)의 CI가 통과했습니다.
+
+### 오류 4. 빌드 실패 — 아직 없는 함수를 먼저 사용 (deleteBudget)
+
+![deleteBudget MISSING_EXPORT 빌드 실패](build-fail-deletebudget.png "오류 4")
+
+- **오류 상황:** 예산 삭제 버튼을 추가한 뒤 빌드에서 `"deleteBudget" is not exported by "src/services/budgetService.js"`로 실패했습니다.
+- **재현 방법:** 예산 화면(`BudgetPage.jsx`)이 `deleteBudget`을 import하는 커밋을, 서비스에 그 함수가 없는 상태에서 push합니다.
+- **원인:** 계약서 합의와 서비스 함수(팀원 담당) 구현보다 화면이 먼저 그 함수를 사용했습니다.
+- **수정:** 해당 커밋을 `git revert`로 되돌려 PR을 통과시켰습니다. — 커밋 [6ec6717](https://github.com/Hyuk-00/HongChae_PJ/commit/6ec67174ca1095707a154f9d9f77f92a552ef831). 이후 팀원이 계약서에 `deleteBudget`을 추가하고 함수를 구현했습니다. — [e5ddf39](https://github.com/Hyuk-00/HongChae_PJ/commit/e5ddf39e6c23e81c4fa449794b12e8b9674eb711), PR [#32](https://github.com/Hyuk-00/HongChae_PJ/pull/32)
+- **수정 후 확인:** PR [#28](https://github.com/Hyuk-00/HongChae_PJ/pull/28)의 CI가 통과했고, 예산 삭제는 PR #32에서 정상 동작합니다.
+
+### 정리
+
+네 오류 모두 PR 단계에서 발견해, main에는 lint · test · build를 통과한 코드만 들어갔습니다. 이 경험으로 CI는 프로젝트 초기에 붙여야 하고, 계약서에 없는 함수는 계약서 → 서비스 함수 → 화면 순서로 진행해야 한다는 것을 배웠습니다.
 
 ## 테스트 리포트: Firestore 보안 규칙 검증 {#test-report}
 
